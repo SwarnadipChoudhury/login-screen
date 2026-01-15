@@ -1,0 +1,337 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Interactive Login - Face Tracking & Shy Mode</title>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700&display=swap');
+
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            font-family: 'Poppins', sans-serif;
+        }
+
+        body {
+            background-color: #f0f2f5;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            height: 100vh;
+        }
+
+        .container {
+            background: #fff;
+            width: 900px;
+            height: 600px;
+            border-radius: 20px;
+            box-shadow: 0 15px 40px rgba(0,0,0,0.1);
+            display: flex;
+            overflow: hidden;
+            position: relative;
+        }
+
+        /* --- Left Side: The Illustration --- */
+        .art-section {
+            width: 50%;
+            background-color: #E8E8E8;
+            position: relative;
+            overflow: hidden;
+            perspective: 1000px; /* For 3D feel */
+        }
+
+        /* Common Monster Styles */
+        .monster {
+            position: absolute;
+            transition: all 0.1s ease-out; /* Smooth movement for face tracking */
+        }
+
+        .eye {
+            background: white;
+            border-radius: 50%;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            position: absolute;
+            overflow: hidden;
+            transition: height 0.3s ease, background 0.3s; /* Smooth closing animation */
+            z-index: 10;
+        }
+
+        .pupil {
+            background: #000;
+            border-radius: 50%;
+            position: absolute;
+            transition: opacity 0.2s;
+        }
+
+        /* SHY MODE (When Password is Visible) */
+        /* Characters will close eyes or look away */
+        .art-section.shy .monster {
+            transform: translateY(-10px) !important; /* Thoda upar uth ke acting karenge */
+        }
+        
+        .art-section.shy .eye {
+            height: 4px !important; /* Eyes closed to slits */
+            background-color: transparent; /* Match skin mostly */
+            border-bottom: 3px solid rgba(0,0,0,0.5); /* Eyelid line */
+            border-radius: 0;
+        }
+        
+        .art-section.shy .pupil {
+            opacity: 0; /* Hide pupil when eyes closed */
+        }
+
+        /* 1. Black Character */
+        .monster-black {
+            width: 100px;
+            height: 180px;
+            background: #1a1a1a;
+            bottom: 120px;
+            left: 160px;
+            border-radius: 20px;
+            transform-origin: bottom center;
+            z-index: 1;
+        }
+        .monster-black .eye { width: 25px; height: 25px; top: 40px; right: 20px; }
+        .monster-black .pupil { width: 10px; height: 10px; }
+
+        /* 2. Purple Character */
+        .monster-purple {
+            width: 110px;
+            height: 280px;
+            background: #6C48C5;
+            bottom: 0;
+            left: 110px;
+            border-radius: 20px 20px 0 0;
+            transform-origin: bottom center;
+            z-index: 2;
+        }
+        .monster-purple .eye { width: 30px; height: 30px; top: 60px; }
+        .monster-purple .eye:nth-child(1) { left: 20px; }
+        .monster-purple .eye:nth-child(2) { right: 20px; }
+        .monster-purple .pupil { width: 12px; height: 12px; }
+        .monster-purple .mouth {
+            width: 20px; height: 10px; background: #4a308c;
+            border-radius: 0 0 20px 20px; position: absolute; top: 100px; left: 45px;
+            transition: 0.3s;
+        }
+        /* Shy mouth change */
+        .art-section.shy .monster-purple .mouth {
+            width: 10px; height: 10px; border-radius: 50%;
+        }
+
+        /* 3. Yellow Character */
+        .monster-yellow {
+            width: 100px;
+            height: 220px;
+            background: #FFD93D;
+            bottom: -20px;
+            right: 80px;
+            border-radius: 50px 50px 0 0;
+            transform-origin: bottom center;
+            z-index: 3;
+        }
+        .monster-yellow .eye { width: 28px; height: 28px; top: 50px; }
+        .monster-yellow .eye:nth-child(1) { left: 15px; }
+        .monster-yellow .eye:nth-child(2) { right: 15px; }
+        .monster-yellow .pupil { width: 10px; height: 10px; }
+        .monster-yellow .mouth {
+            width: 30px; height: 15px; border-bottom: 4px solid #d4a017;
+            border-radius: 50%; position: absolute; top: 85px; left: 35px;
+        }
+
+        /* 4. Orange Character */
+        .monster-orange {
+            width: 160px;
+            height: 110px;
+            background: #FF8456;
+            bottom: 0;
+            left: 60px;
+            border-radius: 100px 100px 0 0;
+            transform-origin: bottom center;
+            z-index: 4;
+        }
+        .monster-orange .eye { width: 20px; height: 20px; top: 40px; }
+        .monster-orange .eye:nth-child(1) { left: 40px; }
+        .monster-orange .eye:nth-child(2) { right: 40px; }
+        .monster-orange .pupil { width: 8px; height: 8px; }
+        .monster-orange .mouth {
+            width: 20px; height: 5px; background: #c2522e;
+            border-radius: 10px; position: absolute; top: 70px; left: 70px;
+        }
+
+        /* --- Right Side: Form --- */
+        .form-section {
+            width: 50%;
+            padding: 60px;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+        }
+        .header h1 { font-size: 28px; color: #1a1a1a; }
+        .header p { color: #888; font-size: 14px; margin-bottom: 30px; }
+
+        .input-group { margin-bottom: 20px; position: relative; }
+        .input-group label { display: block; font-size: 14px; margin-bottom: 8px; font-weight: 500; }
+        .input-group input {
+            width: 100%; padding: 12px 15px; border: 1px solid #ddd;
+            border-radius: 8px; outline: none; transition: 0.3s;
+        }
+        .input-group input:focus { border-color: #1a1a1a; }
+        
+        .password-toggle {
+            position: absolute; right: 15px; top: 38px;
+            cursor: pointer; font-size: 18px; user-select: none;
+        }
+
+        .btn {
+            width: 100%; padding: 12px; border-radius: 8px; border: none;
+            cursor: pointer; font-size: 15px; font-weight: 500; margin-top: 10px;
+        }
+        .btn-login { background-color: #1a1a1a; color: white; }
+        .btn-login:hover { background-color: #333; }
+
+    </style>
+</head>
+<body>
+
+    <div class="container">
+        <!-- Illustration Section -->
+        <div class="art-section" id="artSection">
+            
+            <div class="monster monster-black" data-speed="2">
+                <div class="eye"><div class="pupil"></div></div>
+            </div>
+
+            <div class="monster monster-purple" data-speed="4">
+                <div class="eye"><div class="pupil"></div></div>
+                <div class="eye"><div class="pupil"></div></div>
+                <div class="mouth"></div>
+            </div>
+
+            <div class="monster monster-yellow" data-speed="3">
+                <div class="eye"><div class="pupil"></div></div>
+                <div class="eye"><div class="pupil"></div></div>
+                <div class="mouth"></div>
+            </div>
+
+            <div class="monster monster-orange" data-speed="5">
+                <div class="eye"><div class="pupil"></div></div>
+                <div class="eye"><div class="pupil"></div></div>
+                <div class="mouth"></div>
+            </div>
+
+        </div>
+
+        <!-- Login Form -->
+        <div class="form-section">
+            <div class="header">
+                <h1>Welcome back!</h1>
+                <p>Please enter your details</p>
+            </div>
+
+            <form>
+                <div class="input-group">
+                    <label>Email</label>
+                    <input type="email" placeholder="anna@gmail.com">
+                </div>
+
+                <div class="input-group">
+                    <label>Password</label>
+                    <input type="password" id="passwordInput" placeholder="••••••••">
+                    <!-- Toggle Button -->
+                    <span class="password-toggle" id="togglePassword">👁️</span>
+                </div>
+
+                <button type="button" class="btn btn-login">Log In</button>
+            </form>
+        </div>
+    </div>
+
+    <script>
+        const artSection = document.getElementById('artSection');
+        const monsters = document.querySelectorAll('.monster');
+        const eyes = document.querySelectorAll('.eye');
+        const passwordInput = document.getElementById('passwordInput');
+        const toggleBtn = document.getElementById('togglePassword');
+        let isShy = false;
+
+        // 1. FACE & EYE TRACKING FUNCTION
+        document.addEventListener('mousemove', (e) => {
+            // Agar Shy mode ON hai, toh track mat karo (acting chalu hai)
+            if (isShy) return;
+
+            // --- A. Face Movement (Parallax) ---
+            // Calculate center of the screen
+            const x = (window.innerWidth / 2 - e.pageX) / 50;
+            const y = (window.innerHeight / 2 - e.pageY) / 50;
+
+            monsters.forEach(monster => {
+                const speed = monster.getAttribute('data-speed');
+                // Body thoda move karegi mouse ke opposite/taraf
+                monster.style.transform = `translateX(${-x * speed}px) translateY(${-y * speed}px)`;
+            });
+
+            // --- B. Eye Tracking ---
+            eyes.forEach((eye) => {
+                const pupil = eye.querySelector('.pupil');
+                const eyeRect = eye.getBoundingClientRect();
+                const eyeCenterX = eyeRect.left + eyeRect.width / 2;
+                const eyeCenterY = eyeRect.top + eyeRect.height / 2;
+
+                const deltaX = e.clientX - eyeCenterX;
+                const deltaY = e.clientY - eyeCenterY;
+                const angle = Math.atan2(deltaY, deltaX);
+                const distance = Math.min(eyeRect.width / 4, Math.hypot(deltaX, deltaY));
+
+                const pupilX = Math.cos(angle) * distance;
+                const pupilY = Math.sin(angle) * distance;
+
+                pupil.style.transform = `translate(${pupilX}px, ${pupilY}px)`;
+            });
+        });
+
+        // 2. SHOW / HIDE PASSWORD & ACTING LOGIC
+        toggleBtn.addEventListener('click', () => {
+            // Toggle Password Visibility
+            const type = passwordInput.getAttribute('type') === 'password' ? 'text' : 'password';
+            passwordInput.setAttribute('type', type);
+
+            // Toggle Icon
+            toggleBtn.textContent = type === 'password' ? '👁️' : '🙈';
+
+            // Toggle Acting Mode (Shy)
+            if (type === 'text') {
+                isShy = true;
+                artSection.classList.add('shy');
+                
+                // Sab monsters ko default position pe reset karo acting ke liye
+                monsters.forEach(monster => {
+                    monster.style.transform = 'translateY(0)'; // Reset transforms
+                });
+
+            } else {
+                isShy = false;
+                artSection.classList.remove('shy');
+            }
+        });
+
+        // 3. OPTIONAL: Stop tracking when mouse leaves window
+        document.addEventListener('mouseleave', () => {
+            if(!isShy) {
+                eyes.forEach(eye => {
+                    const pupil = eye.querySelector('.pupil');
+                    pupil.style.transform = `translate(0, 0)`;
+                });
+                monsters.forEach(monster => {
+                    monster.style.transform = `translate(0, 0)`;
+                });
+            }
+        });
+
+    </script>
+</body>
+</html>
